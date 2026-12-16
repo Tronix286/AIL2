@@ -21,6 +21,6 @@
 #
 
 cms.mdi: mdiail2x.asm
-  tasm /m /w+ /ml /dTASM /dCMS mdiail2x.asm
+  tasm /m /w+ /ml /dTASM /dCMS /dTICK_MODE=1 mdiail2x.asm
   tlink /tiny mdiail2x,cms.mdi,,,,
 

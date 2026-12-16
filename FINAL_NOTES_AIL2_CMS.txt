@@ -1,0 +1,56 @@
+AIL2 CMS / Game Blaster driver - final notes (rev 6.5)
+=======================================================
+Files: SPKR.INC (rev 6.5), CMS.INC (rev 6.3 edits), XMIDI.ASM (rev 1.4 queue patch)
+Build: TASM 2.0 or later, DEBUG_NOTES equ 0.
+
+What changed since the first recordings (all in the driver you built last)
+--------------------------------------------------------------------------
+6.1  KEY_BASE 24 -> 33 (every note was +900 cents); chorus partner slot stays
+     FREE until the first voice has its voice; assign_voice returns if the slot
+     already has a voice.
+6.2  "IF NOT VEL_TRUE" -> "IF VEL_TRUE EQ 0": NOT is bitwise in TASM, the reduced
+     velocity table vel_graph was always used.
+6.3  CmsFreq writes the octave register only when its nibble changed and the
+     frequency register only when the value changed (CmsLastFreq, cleared in
+     reset_synth, kept by CmsSound): vibrato no longer modulates the level.
+6.4  update_priority: high_p/low_p reset to -1 each round and checked in
+     __reassign. Fading slots have priority 0, so "0 < 0" let the loop continue
+     with a stale slot and leak a voice that sounded forever (the hung note).
+6.5  velocity * gain / 127 rounded (add ax,63) in slot_phase.
+
+Result of the last recording (ail2_test3 against softmpu.wav, 111 slots)
+------------------------------------------------------------------------
+Pitch            median 0.0 cents over 68 notes; bend identical
+Loudness         median 0.0 dB; by kind -0.1 ... +0.5 dB
+Decay / release  median B/A 0.99 / 0.99
+Polyphony        14-note cluster and 24 fast piano notes: no hung note, levels
+                 per 0.5 s within 1 dB
+Drums            8 of 8 hits in the beat, hi-hat choke identical (-36.8 vs -37.0 dB)
+Timing           drift 7.7 ms per minute (0.013 %)
+
+Known differences, not driver faults
+------------------------------------
+- Chorus programs (pads, leads, accordion, church organ): attack, centroid and
+  level at fixed times differ from run to run, they depend on the beat phase of
+  the two voices.
+- Very short drums (35, 37, 38, 51, 58) read 2-5 dB off in the loudness figure;
+  the same drum changed by 8 dB between two recordings, the tables and formulas
+  are identical to SoftMPU (compared line by line).
+- Plucked programs with a sustain level (nylon / clean guitar) are one amplitude
+  step louder (+2 dB) than SoftMPU on the sustain.
+- Bell-like programs: the -20 dB time jumps between 1.24 s and 1.58 s because
+  the -20 dB point lies exactly on one step of the 4-bit amplitude.
+- SoftMPU truncates in cmsCalcAmp and in the gain step, AIL2 rounds up per stage
+  (Miles' original arithmetic); the recorded result is within +-1.5 dB.
+
+Optional cleanup (no effect on the sound)
+-----------------------------------------
+- SPKR.INC: delete the old comment before DEBUG_NOTES ("24 = original tuning,
+  confirmed correct by ear ... 21 made every note 3 semitones too high"); it
+  contradicts KEY_BASE equ 33.
+- SPKR.INC: S_status comment says 2 = key on, 1 = key off; the equates are
+  KEYON 1, KEYOFF 2.
+- CMS.INC: "IFDEF BEBUG_CMS" in CmsSound is a typo for DEBUG_CMS (both undefined).
+- Pitch bend (send_MIDI_message, __pitch) flags U_FREQ only, so CmsSound rewrites
+  amplitude and octave for each bend step; U_FREQ OR U_PITCH would write only the
+  frequency. Not needed for the test, try it if a game with bend sweeps clicks.

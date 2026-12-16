@@ -1,43 +1,43 @@
-;€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€
-;€€                                                                        €€
-;€€   XMIDI.ASM                                                            €€
-;€€                                                                        €€
-;€€   IBM Audio Interface Library -- Extended MIDI sound driver shell      €€
-;€€                                                                        €€
-;€€   Version 1.00 of 27-Sep-91: Initial version for AIL V2.0 release      €€
-;€€           1.01 of 25-Nov-91: Handles not consumed by invalid sequences €€
-;€€                              RBRN indexing fixed                       €€
-;€€           1.02 of  8-Dec-91: Callback Trigger values readable          €€
-;€€                              AIL_cancel_callback clears address dword  €€
-;€€           1.03 of 28-Dec-91: Callbacks compatible with Pascal and C    €€
-;€€           1.04 of 31-Jan-92: reset_sequence() clears global sustain    €€
-;€€           1.05 of  2-Feb-92: stop/resume_sequence() validate handles   €€
-;€€                              Flag "seq_started" added to state table   €€
-;€€                              Beat/bar count math precision increased   €€
-;€€           1.06 of 15-Feb-92: Includes YAMAHA.INC instead of YM3812.INC €€
-;€€                              Copyright message header updated          €€
-;€€                              Time denominators < 4 counted correctly   €€
-;€€                              Do shutdown only if initialized           €€
-;€€           1.07 of 15-Mar-92: Beat fraction initialized nonzero         €€
-;€€           1.08 of  3-Apr-92: BRANCH_EXIT equate added                  €€
-;€€           1.09 of  4-Jun-92: PASOPL and MMASTER compatibility          €€
-;€€           1.10 of 14-Oct-92: New time signature function for improved  €€
-;€€                              precision                                 €€
-;€€                                                                        €€
-;€€   Author: John Miles                                                   €€
-;€€   8086 ASM source compatible with Turbo Assembler v2.0 or later        €€
-;€€                                                                        €€
-;€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€
-;€€                                                                        €€
-;€€   Copyright (C) 1991, 1992 Miles Design, Inc.                          €€
-;€€                                                                        €€
-;€€   Miles Design, Inc.                                                   €€
-;€€   10926 Jollyville #308                                                €€
-;€€   Austin, TX 78759                                                     €€
-;€€   (512) 345-2642 / FAX (512) 338-9630 / BBS (512) 454-9990             €€
-;€€                                                                        €€
-;€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€
-
+;ÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎ
+;ÎÎ                                                                        ÎÎ
+;ÎÎ XMIDI.ASM                                                              ÎÎ
+;ÎÎ                                                                        ÎÎ
+;ÎÎ IBM Audio Interface Library -- Extended MIDI sound driver shell        ÎÎ
+;ÎÎ                                                                        ÎÎ
+;ÎÎ Version 1.00 of 27-Sep-91: Initial version for AIL V2.0 release        ÎÎ
+;ÎÎ         1.01 of 25-Nov-91: Handles not consumed by invalid sequences   ÎÎ
+;ÎÎ                            RBRN indexing fixed                         ÎÎ
+;ÎÎ         1.02 of  8-Dec-91: Callback Trigger values readable            ÎÎ
+;ÎÎ                            AIL_cancel_callback clears address dword    ÎÎ
+;ÎÎ         1.03 of 28-Dec-91: Callbacks compatible with Pascal and C      ÎÎ
+;ÎÎ         1.04 of 31-Jan-92: reset_sequence() clears global sustain      ÎÎ
+;ÎÎ         1.05 of  2-Feb-92: stop/resume_sequence() validate handles     ÎÎ
+;ÎÎ                            Flag "seq_started" added to state table     ÎÎ
+;ÎÎ                            Beat/bar count math precision increased     ÎÎ
+;ÎÎ         1.06 of 15-Feb-92: Includes YAMAHA.INC instead of YM3812.INC   ÎÎ
+;ÎÎ                            Copyright message header updated            ÎÎ
+;ÎÎ                            Time denominators < 4 counted correctly     ÎÎ
+;ÎÎ                            Do shutdown only if initialized             ÎÎ
+;ÎÎ         1.07 of 15-Mar-92: Beat fraction initialized nonzero           ÎÎ
+;ÎÎ         1.08 of  3-Apr-92: BRANCH_EXIT equate added                    ÎÎ
+;ÎÎ         1.09 of  4-Jun-92: PASOPL and MMASTER compatibility            ÎÎ
+;ÎÎ         1.10 of 14-Oct-92: New time signature function for improved    ÎÎ
+;ÎÎ                            precision                                   ÎÎ
+;ÎÎ CMS     rev 1.4: XMIDI_note_on ends a note when the note queue is full ÎÎ
+;ÎÎ                                                                        ÎÎ
+;ÎÎ Author: John Miles                                                     ÎÎ
+;ÎÎ 8086 ASM source compatible with Turbo Assembler v2.0 or later          ÎÎ
+;ÎÎ                                                                        ÎÎ
+;ÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎ
+;ÎÎ                                                                        ÎÎ
+;ÎÎ Copyright (C) 1991, 1992 Miles Design, Inc.                            ÎÎ
+;ÎÎ                                                                        ÎÎ
+;ÎÎ Miles Design, Inc.                                                     ÎÎ
+;ÎÎ 10926 Jollyville #308                                                  ÎÎ
+;ÎÎ Austin, TX 78759                                                       ÎÎ
+;ÎÎ (512) 345-2642 / FAX (512) 338-9630 / BBS (512) 454-9990               ÎÎ
+;ÎÎ                                                                        ÎÎ
+;ÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎ
                 MODEL MEDIUM,C          ;Procedures far, data near by default
                 LOCALS __               ;Enable local labels with __ prefix
                 JUMPS                   ;Enable auto jump sizing
@@ -225,7 +225,7 @@ prg_default     db 68,48,95,78          ;(Roland defaults)
                 db 41,3,110,122,-1
 
 ctrl_hash       db 256 dup (-1)         ;Controller offsets indexed for speed
-                
+
 state_table     STRUC                   ;XMIDI sequence state table layout
 TIMB            dd ?
 RBRN            dd ?
@@ -332,7 +332,7 @@ __next_XMID:    mov dx,[si+4]                   ;find first XMID chunk
                 adc dx,0
                 ADD_PTR ax,dx,ds,si
                 jmp __find_XMID
-                
+
 __found_XMID:   mov dx,[si+4]                   
                 mov ax,[si+6]
                 xchg al,ah
@@ -383,7 +383,7 @@ __exit:         ret
 ;****************************************************************************
 rewind_seq      PROC Sequence           ;Reset sequence pointer and invalidate
                 USES ds,si,di           ;all state table entries
-                                                     
+
                 mov si,[Sequence]
                 lds si,sequence_state[si]
 
@@ -634,9 +634,9 @@ __next_p_p:     inc di
 ;****************************************************************************
 XMIDI_volume    PROC State:FAR PTR      ;Send updated volume control messages
                 USES ds,si,di           
-                
+
                 lds si,[State]       
-                                       
+
                 mov bx,0                
 __for_chan:     mov al,[si].chan_controls.PV[bx]
                 cmp al,-1
@@ -726,7 +726,7 @@ __send:         test lock_status[bx],10000000b
                 mov bl,[si].chan_map[bx]
                 or bl,0b0h              ;send the controller value
                 call send_MIDI_message C,bx,ax,dx
-              
+
 __exit:         mov ax,3                ;return total event size
                 ret
 
@@ -896,9 +896,50 @@ __calc_VLN:     mov cl,es:[di]
                 mov al,0ffh             
                 repne scasb             
                 mov ax,di
-                jne __overflow          ;overwrite entry 0 if queue full
+                jne __q_full            ;queue full: end the oldest note
                 inc [si].note_count     ;else bump note counter...
                 lea ax,[si].note_chan+1 ;and index the empty slot
+                jmp __overflow
+
+__q_full:       push dx                 ;CMS rev 1.4: queue full, end the note
+                push bx                 ;that has the least time left; keep
+                mov bx,0                ;DX:BX (duration of the new note)
+                mov di,0                ;DI = entry*2 with least time left
+                mov ax,[si].note_time_l
+                mov dx,[si].note_time_h
+__q_scan:       add bx,2
+                cmp bx,MAX_NOTES*2
+                jae __q_found
+                mov cx,[si].note_time_h[bx]
+                cmp cx,dx
+                jg __q_scan
+                jl __q_better
+                mov cx,[si].note_time_l[bx]
+                cmp cx,ax
+                jae __q_scan
+__q_better:     mov ax,[si].note_time_l[bx]
+                mov dx,[si].note_time_h[bx]
+                mov di,bx
+                jmp __q_scan
+__q_found:      mov bx,di
+                shr bx,1                ;BX = entry index
+                push bx
+                mov al,[si].note_chan[bx]
+                mov cl,[si].note_num[bx]
+                mov ch,0
+                mov bl,al
+                mov bh,0                ;translate logical to physical channel
+                mov bl,[si].chan_map[bx]
+                dec active_notes[bx]    ;dec # of active notes in channel
+                or bl,80h               ;send its Note Off
+                call send_MIDI_message C,bx,cx,0
+                pop di                  ;DI = entry index, reused below
+                pop bx
+                pop dx                  ;DX:BX = new note's duration
+                mov ax,0                ;(note_count stays: one out, one in)
+                IFDEF SPKR
+                DBG '!'                 ;marker when DEBUG_NOTES is 1
+                ENDIF
 __overflow:     sub di,ax               ;DI=queue slot [0,MAX_NOTES-1]
 
                 mov ax,bx               ;DX:AX = duration
@@ -1087,7 +1128,7 @@ __long_div:     mov bp,cx
                 mov cx,20h
                 xor di,di
                 xor si,si
-                
+
 __div_loop:     shl ax,1
                 rcl dx,1
                 rcl si,1
@@ -1137,7 +1178,7 @@ __advance_loop: add bx,[si].time_fraction_l
 
 __new_beat:     sub bx,[si].time_per_beat_l
                 sbb cx,[si].time_per_beat_h
-                
+
                 inc ax                  ;bump beat if ticks > ticks per beat
 
                 cmp ax,[si].time_numerator
@@ -1640,7 +1681,7 @@ __handle_found: mov handle,bx
                 mov di,ax
                 mov chunk_len_l,12      ;else skip FORM <len> XMID header
                 mov chunk_len_h,0     
-                
+
                 lds si,[State]
                 mov WORD PTR sequence_state[bx],si
                 mov WORD PTR sequence_state[bx+2],ds
@@ -1710,7 +1751,7 @@ release_seq     PROC H,Sequence
                 USES ds,si,di
                 pushf
                 cli
- 
+
                 mov si,[Sequence]
                 cmp si,-1
                 je __exit
@@ -1814,7 +1855,7 @@ resume_seq      PROC H,Sequence
                 call restore_sequence C,si,ds
 
                 mov [si].status,SEQ_PLAYING
-                                           
+
 __exit:         POP_F
                 ret
                 ENDP
@@ -2230,7 +2271,7 @@ release_channel PROC H,Chan
                 USES ds,si,di
                 pushf
                 cli
-                
+
                 mov si,[Chan]
                 dec si
                 test lock_status[si],10000000b
@@ -2282,4 +2323,3 @@ __exit:         POP_F
 
 ;****************************************************************************
                 END
-

@@ -1,0 +1,66 @@
+CHANGELOG - CMS / Game Blaster .MDI driver (MDIAIL2X.ASM + SPKR.INC + CMS.INC)
+=============================================================================
+Build:  tasm /m /w+ /w-icg /w-pdc /ml /dTASM /dCMS /dTICK_MODE=1 mdiail2x.asm
+        tlink /tiny mdiail2x,cms.mdi,,,,
+        (SERVICE_HZ defaults to 60 in MDIAIL2X.ASM)
+Same interpreter as the .ADV driver (final rev 6.5, see CHANGELOG_AIL2_CMS.TXT);
+this file lists what differs for the MSS 3 .MDI shell. Tested on a Pentium 166
+MMX with a real CMS and Sound Blaster 2.0 in Warcraft II.
+
+MDI 1.0  2026-12-16  (current)
+------------------------------
+Shell (MDIAIL2X.ASM)
+- The shell asked for no periodic service (service_rate = -1) and FN_302H did
+  nothing, so serve_synth never ran: no decay, attack, vibrato or release ramp,
+  and drums never freed their voices. For CMS the shell now requests
+  service_rate = SERVICE_HZ (default 60) and FN_302H runs serve_synth
+  TICKS_PER_CALL = QUANT_RATE / SERVICE_HZ times per call (2 at 60 Hz), so the
+  interpreter's tables, tuned for 120 ticks per second (QUANT_RATE equ 120),
+  keep their timing. Envelopes are updated in pairs every 16.7 ms instead of
+  every 8.3 ms.
+- SERVICE_HZ 120 hung Warcraft II when a new game was started (also with an
+  empty FN_302H, so it is the request to the library's timer, not our code).
+  60 Hz works. 100/90/80 Hz were not tested.
+- synth_ready: 0 until FN_305H has initialized the synthesizer and again after
+  FN_306H; FN_302H returns at once while it is 0, so the tick never touches the
+  chips or the slot tables before init_synth.
+- FN_302H saves the flags and disables interrupts around the tick, FN_502H
+  does the same around the MIDI message list: a tick can never fall between the
+  register-select and data writes of a message.
+- TICK_MODE (assemble-time, /dTICK_MODE=n): 0 = no tick work, 1 = tick on the
+  caller's stack (default, used), 2 = tick on a private 384-byte stack. Mode 2
+  hung Warcraft II right at start-up and is not used.
+- QUANT_RATE equ 120 stays the tick rate of the interpreter; do not change it
+  to 60 (that made every envelope, the vibrato and the release run at half
+  speed).
+- MIN_REC_CHAN is taken from SPKR.INC.
+
+Interpreter (SPKR.INC, MDI variant of the .ADV file)
+- Names required by the shell: DDT renamed DDT_2X (also in describe_driver),
+  service_rate removed from the DDT, default_IRQ renamed default_INTR,
+  detect_device parameters IO_ADDR/IRQ renamed IO_PORT/INTR.
+- MIN_TRUE_CHAN = MIN_REC_CHAN = 1 (the AIL 3 sequencer plays music on channel
+  1, the .ADV driver ignores it with 2). Set both to 2 to ignore channel 1.
+- Comment cleanup of the .ADV file (KEY_BASE, S_status, drum key) applied.
+- Everything else equal to the .ADV rev 6.5: pitch (KEY_BASE 33), no hung note
+  (update_priority), full velocity range, vibrato without level modulation
+  (CmsFreq shadow), rounded program gain.
+
+CMS.INC
+- Same file as the .ADV driver (rev 6.3 edits: CmsAmp, CmsFreq with octave and
+  frequency shadows, CmsNoiseOn/CmsNoiseOff, CmsLastFreq in CmsSound).
+  An older copy without these procedures does not link.
+
+Build notes
+- /w+ prints ~150 warnings "Instruction can be compacted with override" (ICG)
+  and "Module is pass dependent" (PDC). They are harmless (forward references
+  produce extra NOPs; mss_mdi.inc has them too); /w-icg /w-pdc hides them.
+- Make: cms.mdi must depend on spkr.inc and cms.inc as well as mdiail2x.asm.
+
+Known limits
+- Envelope steps are 16.7 ms (service 60 Hz); the .ADV driver steps every
+  8.3 ms.
+- DetectCMS probes ports 210h-260h, which includes the Sound Blaster DSP ports
+  at 226h/22Ah when the SB is at 220h; it did not disturb the SB 2.0 in tests.
+- The MDI driver was checked by playing the game (music and digital effects
+  together), not with the recorded 111-slot comparison used for the .ADV driver.

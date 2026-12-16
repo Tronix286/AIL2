@@ -1,0 +1,74 @@
+CHANGELOG - AIL2 CMS / Game Blaster driver (SPKR.INC, CMS.INC, XMIDI.ASM)
+=========================================================================
+Port of the SoftMPU CMS output (SAA1099, 12 voices on two chips) to a user
+driver of Miles Sound System AIL2. TASM 2.0 or later. Final state: rev 6.5.
+
+Status: checked by recordings of the same test MIDI (111 slots) played through
+SoftMPU and through this driver, compared with the analysis script; see
+"Verification". Not a formal hardware certification.
+
+rev 6.5  2026-12-16  velocity * gain / 127 is rounded (slot_phase, add ax,63).
+         Effect on the recording: organs, sax, oboe, clarinet at velocity 100
+         from -1.1 dB to +0.1 dB against SoftMPU.
+rev 6.4  2026-12-16  update_priority: high_p/low_p start every round at -1 and
+         __reassign ends the loop when either is still -1. A fading (KEYOFF)
+         slot has priority 0, so "unvoiced 0 < voiced 0" was false and the
+         loop reused the slot of the previous round: a voice leaked and sounded
+         until the end of the file (the hung note). Hit by 24 overlapping piano
+         notes (release 29 ticks, 12 voices in use).
+rev 6.3  2026-12-16  CmsFreq writes the octave register only when its nibble
+         changed and the frequency register only when the value changed
+         (CmsLastFreq, 12 bytes: kept by CmsSound, cleared in reset_synth).
+         Vibrato no longer modulates the level by 3 dB.
+rev 6.2  2026-12-16  note_on: "IF NOT VEL_TRUE" replaced by "IF VEL_TRUE EQ 0".
+         NOT is bitwise in TASM (NOT 1 = FFFEh = true), so vel_graph (82..127)
+         was always applied and velocities 20..127 played within 2 dB.
+rev 6.1  2026-12-16  KEY_BASE 24 -> 33: the note table starts at MIDI 21 and the
+         normalisation in update_voice adds an octave, every note was +900
+         cents. Chorus: the partner slot stays FREE until note_on has given the
+         first voice its voice; assign_voice returns at once if the slot already
+         owns a voice (no second voice per slot).
+rev 6.0  GM drums on MIDI channel 10 (notes 35-59): tone part (sweep, decay) and
+         noise part (generator rate per group of three voices, CmsNoiseOn /
+         CmsNoiseOff), table drum_tab from SoftMPU drumDefs[], choke of the
+         open hi-hat by closed and pedal hi-hat, drums ignore note off.
+rev 5.0  Chorus pairs for programs with detune: 24 slots (12 pairs), second
+         voice detuned and panned apart (+-40), levels CMS_PAIR_LEVEL and
+         prog_cs; pairs are released together.
+rev 4.0  Program gain (velocity * gain / 127), CC10 pan with the SoftMPU pan law
+         (S_attenR).
+rev 3.0  Vibrato: CC1 depth and automatic program vibrato (delay, fade-in, 5.6 Hz),
+         CmsFreq (octave and frequency only), U_PITCH; attack ramp of slow
+         programs.
+rev 2.0  Per-program decay / sustain level / release length (tables built from
+         SoftMPU cmsDecayFor() and cmsTimbreFor(), ticks x1.171875 for the
+         8.33 ms tick), Program Change.
+rev 1.5  Pitch in 1/16 semitone as in SoftMPU (pitchN[]), pitch wheel +-2
+         semitones.
+rev 1.1  KEY_BASE equate for the first key of the frequency table.
+rev 1.0  Release ramp (S_env, S_rel_*), CmsAmp (amplitude-only write), envelope
+         level in the volume chain, shadow registers cleared in reset_synth.
+(rev 1.x-5.x lines are taken from the comments in the source.)
+
+Verification (ail2_test3.wav against softmpu.wav, rev 6.5)
+----------------------------------------------------------
+pitch        median 0.0 cents (68 notes), pitch wheel identical
+loudness     median 0.0 dB, by kind -0.1 ... +0.5 dB
+decay        median B/A 0.99;  release 0.99
+polyphony    14-note cluster, 24 fast piano notes: no hung note, windows of
+             0.5 s within 1 dB of SoftMPU
+drums        8 of 8 hits in the beat, hi-hat choke -36.8 dB (SoftMPU -37.0 dB)
+timing       drift 7.7 ms per minute
+
+Known differences (not driver faults)
+-------------------------------------
+- Chorus programs: attack, centroid and level at fixed times vary between runs
+  (beat phase of the two voices).
+- Drums 35, 37, 38, 51, 58 (very short): loudness figure 2-5 dB off, and the
+  side stick moved by 8 dB between two recordings of the same code. Tables and
+  formulas equal to SoftMPU.
+- Nylon / clean guitar: sustain one amplitude step (+2 dB) louder.
+- SoftMPU truncates the amplitude chain, AIL2 rounds up per stage (Miles'
+  arithmetic); the result stays within +-1.5 dB.
+
+Cleanup applied to the sources (comments only): see CLEANUP_EDITS.txt.

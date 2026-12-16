@@ -1,0 +1,43 @@
+CLEANUP_EDITS.txt - comment-only edits for SPKR.INC / CMS.INC (no code change)
+==============================================================================
+Apply with the editor; each block shows the text to find and its replacement.
+
+1) SPKR.INC, before DEBUG_NOTES: delete these three lines
+-------------------------------------------------------------
+                ;CMS rev 1.1: first MIDI key of the frequency table.
+                ;24 = original tuning, confirmed correct by ear on the user's
+                ;card (21 made every note 3 semitones too high).
+(they contradict KEY_BASE equ 33 further down, which was measured)
+
+2) SPKR.INC, data section, S_status
+-----------------------------------
+find:    S_status        db NUM_SLOTS dup (?)  ;2=key on, 1=key off, 0=slot free
+replace: S_status        db NUM_SLOTS dup (?)  ;1=key on, 2=key off, 0=slot free
+
+3) SPKR.INC, drum_voice, tone drum branch
+-----------------------------------------
+find:
+__dv_tone:      mov S_drum[si],1
+                mov ax,[Key]            ;same absolute pitch as in SoftMPU
+                add ax,KEY_BASE-33      ;(its key 0 = A0 = MIDI 21; the index
+                                        ;is key-KEY_BASE+12, see update_voice)
+replace:
+__dv_tone:      mov S_drum[si],1
+                mov ax,[Key]            ;t_key is a MIDI note, as in SoftMPU
+                add ax,KEY_BASE-33      ;(adds 0 for KEY_BASE 33; update_voice
+                                        ;subtracts KEY_BASE and folds to 0-95)
+
+4) CMS.INC, CmsSound
+--------------------
+find:    IFDEF BEBUG_CMS
+replace: IFDEF DEBUG_CMS
+(DEBUG_CMS stays commented out at the top of the file: no change in the build)
+
+5) SPKR.INC, header box, version line (optional)
+------------------------------------------------
+The line "CMS     rev 6.5 (octave, leaks, velocity, vibrato, gain rounding): release
+ramp, CmsAmp" can be shortened to "CMS     rev 6.5, see CHANGELOG_AIL2_CMS.TXT";
+keep the closing box characters in the same column.
+
+After the edits assemble once; the .BIN/.MDI must be byte-identical to the one
+already tested (comments only), compare with the build you recorded.

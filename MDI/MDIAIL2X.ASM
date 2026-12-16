@@ -9,6 +9,7 @@
 ;##  Version 1.00 of 21-Aug-94: Preliminary version for MSS 3.0             ##
 ;##          1.01 of  9-Sep-94: Enable IRQs while installing timbre set     ##
 ;##          1.02 of 26-Nov-94: SB drivers check BLASTER variable           ##
+;##          CMS  of 16-Dec-26: CMS runs serve_synth from DRV_SERVE         ##
 ;##                                                                         ##
 ;##  Author: John Miles                                                     ##
 ;##                                                                         ##
@@ -96,10 +97,21 @@ DEVICE_NAME     equ <'Ad Lib Gold Music Synthesizer Card'>
 SPKR            equ 1
 DEVICE_NAME     equ <'Tandy 3-voice music'>
                 ENDIF
-                
+
                 IFDEF CMS
 SPKR            equ 1
 DEVICE_NAME     equ <'CMS 12-voice'>
+QUANT_RATE      equ 120                 ;tick rate the tables are tuned for
+                IFNDEF SERVICE_HZ
+SERVICE_HZ      equ 60                  ;how often the library calls FN_302H;
+                ENDIF                   ;must divide QUANT_RATE (120, 60, 40, 30)
+TICKS_PER_CALL  equ QUANT_RATE/SERVICE_HZ
+
+                IFNDEF TICK_MODE
+TICK_MODE       equ 1                   ;service tick (FN_302H), see FN_302H:
+                ENDIF                   ;0 = nothing, 1 = serve_synth on the
+                                        ;caller's stack, 2 = serve_synth on a
+                                        ;private stack. Set with /dTICK_MODE=n
                 ENDIF
 
                 IFDEF IBMPC
@@ -272,6 +284,21 @@ GTL             dw -1                   ;GTL file handle
 
 timbre_area     db 512 dup (0)          ;Timbre-loading area
 
+                IFDEF CMS
+synth_ready     db 0                    ;1 between FN_305H and FN_306H: the
+                                        ;service tick must not touch the chips
+                                        ;or the slot tables before init_synth
+tick_count 	db 0
+
+                IF TICK_MODE EQ 2
+tick_busy       db 0                    ;1 while the tick runs
+tick_ss         dw 0                    ;caller's stack during the tick
+tick_sp         dw 0
+tick_stack      db 384 dup (0)          ;own stack of the service tick
+tick_stack_top  LABEL WORD
+                ENDIF
+                ENDIF
+
 ;#############################################################################
 ;##                                                                         ##
 ;##  AIL 2.X-based MIDI interpreter module and options                      ##
@@ -299,6 +326,10 @@ DEF_PITCH_H     equ 40h                 ;Default pitch bend = 4000h (mid-way)
                 INCLUDE spkr.inc        ;Internal speaker support for PC/Tandy
                 ENDIF
 
+                IFNDEF MIN_REC_CHAN
+MIN_REC_CHAN    equ MIN_TRUE_CHAN       ;name used by FN_300H below
+                ENDIF
+
 ;#############################################################################
 ;##                                                                         ##
 ;##  Function 300H (Initialize Driver)                                      ##
@@ -309,7 +340,7 @@ DEF_PITCH_H     equ 40h                 ;Default pitch bend = 4000h (mid-way)
 ;#############################################################################
 
 FN_300H         PROC
-                
+
                 call MDI_init
 
                 ;
@@ -372,7 +403,11 @@ FN_300H         PROC
 
                 ENDIF
 
+                IFDEF CMS
+                mov service_rate,SERVICE_HZ     ;ask for DRV_SERVE (FN_302H)
+                ELSE                            ;QUANT_RATE times a second
                 mov service_rate,-1
+                ENDIF
 
                 ;
                 ;Return success
@@ -405,9 +440,57 @@ FN_301H         ENDP
 ;##                                                                         ##
 ;##  Function 302H (Periodic Interrupt Service)                             ##
 ;##                                                                         ##
+;##  CMS: envelope tick of the interpreter (decay, attack, vibrato,         ##
+;##  release ramp, drum voices), QUANT_RATE calls per second                ##
+;##                                                                         ##
 ;#############################################################################
 
 FN_302H         PROC
+
+                IFDEF CMS
+                IF TICK_MODE EQ 1
+                cmp synth_ready,0       ;not initialized yet (or shut down)
+                je __no_tick
+                pushf
+                cli                     ;not between the register select and
+                cld                     ;data writes of a MIDI message
+                mov tick_count,TICKS_PER_CALL
+__tick_loop:    call serve_synth
+                dec tick_count
+                jnz __tick_loop
+                POP_F
+__no_tick:
+                ENDIF
+                IF TICK_MODE EQ 2
+                cmp cs:synth_ready,0
+                je __no_tick
+                pushf
+                cli
+                push ds
+                push ax
+                mov ax,cs
+                mov ds,ax
+                cmp tick_busy,0         ;never nested
+                jne __tick_out
+                mov tick_busy,1
+                mov tick_ss,ss          ;private stack
+                mov tick_sp,sp
+                mov ss,ax
+                mov sp,OFFSET tick_stack_top
+                cld
+                mov tick_count,TICKS_PER_CALL
+__tick_loop2:   call serve_synth
+                dec tick_count
+                jnz __tick_loop2
+                mov ss,tick_ss
+                mov sp,tick_sp
+                mov tick_busy,0
+__tick_out:     pop ax
+                pop ds
+                POP_F
+__no_tick:
+                ENDIF
+                ENDIF
 
                 mov caller_AX,-1
                 ret
@@ -421,63 +504,63 @@ FN_302H         ENDP
 ;#############################################################################
 
 FN_303H         PROC
-                
+
                 IFDEF SBLASTER
 
                   ;
                   ;Initialize VHDR.IO members to -1
                   ;
-                  
+
                   cld
                   mov cx,SIZE IO_PARMS
                   mov di,OFFSET IO_ADDR
                   mov al,-1
                   rep stosb
-                  
+
                   ;
                   ;Shift scratch string right one character and left-pad
                   ;with blank, to ensure leading space before first field
                   ;
-                  
+
                   mov bx,OFFSET scratch+126
 __shift:          mov al,[bx]
                   mov [bx+1],al
                   dec bx
                   cmp bx,OFFSET scratch-1
                   jne __shift
-                  
+
                   mov scratch[0],' '
-                  
+
                   ;
                   ;Expected BLASTER format: _A220 _I5 _D1 _H5 _P300 _T6
                   ;(_ = space)
                   ;
-                  
+
                   mov bx,0
-                  
+
 __scan_string:    cmp bx,128
                   jae __parse_done
-                  
+
                   cmp BYTE PTR scratch[bx],0
                   je __parse_done
-                  
+
                   cmp WORD PTR scratch[bx],'A '
                   je __parse_A
-                  
+
                   cmp WORD PTR scratch[bx],'a '
                   je __parse_A
-                  
+
                   inc bx
                   jmp __scan_string
-                  
+
 __parse_A:        add bx,2
                   mov ax,16
                   call ASC_val
                   mov IO_ADDR,ax
                   jmp __scan_string
-                  
+
 __parse_done:     mov ax,IO_ADDR                  ;IO must be present
-                  
+
                   mov caller_AX,ax                ;(-1 = 0ffffh)
                   ret
 
@@ -539,6 +622,10 @@ FN_305H         PROC
                 call reset_synth
                 call init_synth
 
+                IFDEF CMS
+                mov synth_ready,1       ;DRV_SERVE may run from now on
+                ENDIF
+
                 mov caller_AX,1
                 ret
 
@@ -551,6 +638,10 @@ FN_305H         ENDP
 ;#############################################################################
 
 FN_306H         PROC
+
+                IFDEF CMS
+                mov synth_ready,0       ;stop the service tick first
+                ENDIF
 
                 call reset_synth
 
@@ -594,7 +685,7 @@ FN_500H         ENDP
 ;#############################################################################
 
 FN_501H         PROC
-                
+
                 mov dx,OFFSET GTL_filename
 
                 mov bx,dx
@@ -625,7 +716,12 @@ FN_501H         ENDP
 FN_502H         PROC
                 LOCAL st,d1,d2,msgtype
                 LOCAL event_len,event_type
-                
+
+                IFDEF CMS
+                pushf
+                cli                     ;the service tick (FN_302H) must not
+                ENDIF                   ;interrupt a message in progress
+
                 ;
                 ;Exit if no MIDI messages to send
                 ;
@@ -644,7 +740,7 @@ FN_502H         PROC
 __for_message:  mov ax,0                
                 mov bx,0
                 mov cx,0
-                
+
                 mov al,[si]             ;AL = status/channel byte
 
                 cmp al,0f0h             ;SysEx message?
@@ -680,7 +776,10 @@ __next_message: dec di
                 ;Exit w/success code when done
                 ;
 
-__exit:         mov caller_AX,1         ;exit w/success code when done
+__exit:         IFDEF CMS
+                POP_F                   ;flags saved on entry
+                ENDIF
+                mov caller_AX,1         ;exit w/success code when done
                 ret
 
                 ;
@@ -688,7 +787,7 @@ __exit:         mov caller_AX,1         ;exit w/success code when done
                 ;
 
 __sysex:        push di                 ;save message count
-                
+
                 mov event_type,ax
 
                 inc si                  ;adjust for type (F0 | F7) byte
@@ -856,10 +955,10 @@ FN_503H         ENDP
 ;#############################################################################
 
 FN_504H         PROC
-                
+
                 mov ax,caller_CX
                 mov bx,ax
-                
+
                 and ax,0ffh
                 shr bx,8
 
@@ -877,10 +976,10 @@ FN_504H         ENDP
 ;#############################################################################
 
 FN_505H         PROC
-                
+
                 mov ax,caller_CX
                 mov bx,ax
-                
+
                 and ax,0ffh
                 shr bx,8
 
