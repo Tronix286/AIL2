@@ -1,6 +1,14 @@
 ;DEBUG_CMS EQU 1
 ;CMS rev 1.0 (AIL2 stage 1): CmsAmp added at the end (amplitude-only write).
 
+CMS_SB1_PROBE   EQU 1           ; 1 = if no Game Blaster card answers, look for any
+                                ;     Sound Blaster DSP at 210h-260h and assume
+                                ;     C/MS chips on its board (SB 1.0, or chips in
+                                ;     the sockets of a 1.5 / 2.0); no version check
+                                ; 0 = Game Blaster card only (old behaviour)
+                                ; The chips cannot be read back, so a Sound Blaster
+                                ; without them is reported as CMS as well.
+
 DetectCMS PROC
 IFDEF CMS
     ;-----------------------------
@@ -40,6 +48,49 @@ CARD10:
        ADD    DX,6       ; next true base adrr (2xAh + 6 = DX)
        CMP    DX,270h                  ; port < 270h ?
        JNE    PROBE_IO
+
+IF CMS_SB1_PROBE
+    ;--------------------------------------------------------------
+    ; no Game Blaster card. Sound Blaster 1.0 (CT1320A) carries two
+    ; SAA1099 chips at base+0..3 and 1.5 / 2.0 have sockets for them;
+    ; the chips cannot be read back and the SB has no 2x6/2xA latch.
+    ; Look for a DSP at every base 210h-260h (reset, wait for 0AAh)
+    ; and assume the chips are there.
+    ;--------------------------------------------------------------
+       MOV    BX,210h
+SB1_NEXT:
+       MOV    DX,BX
+       ADD    DX,6                     ; DSP reset port
+       MOV    AL,1
+       OUT    DX,AL
+       MOV    CX,32                    ; hold reset for more than 3 us
+SB1_HOLD:
+       IN     AL,DX
+       LOOP   SB1_HOLD
+       XOR    AL,AL
+       OUT    DX,AL                    ; release reset
+       MOV    DX,BX
+       ADD    DX,0Eh                   ; read buffer status
+       MOV    CX,0FFFFh
+SB1_WAIT:
+       IN     AL,DX
+       TEST   AL,80h                   ; bit 7 set = data ready
+       JNZ    SB1_GOT
+       LOOP   SB1_WAIT
+       JMP    SHORT SB1_SKIP           ; nothing answers here
+SB1_GOT:
+       SUB    DX,4                     ; read data port 2xAh
+       IN     AL,DX
+       CMP    AL,0AAh                  ; DSP reset acknowledge
+       JNE    SB1_SKIP
+       MOV    default_IO,BX            ; the base of this Sound Blaster
+       MOV    AX,1                     ; success
+       RET
+SB1_SKIP:
+       ADD    BX,10h
+       CMP    BX,270h
+       JNE    SB1_NEXT
+ENDIF
        XOR    AX,AX       ; failed
        RET
 
